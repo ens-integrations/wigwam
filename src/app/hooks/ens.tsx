@@ -1,7 +1,7 @@
 import { useMemo, useCallback } from "react";
 import { getClientProvider } from "core/client";
 import { AvatarResolver } from "@ensdomains/ens-avatar";
-import { isAddress } from "ethers";
+import { isAddress, isCallException } from "ethers";
 import { ZERO_ADDRESSES } from "core/common";
 
 const NAME_SPACES = [
@@ -44,7 +44,11 @@ const useEns = () => {
       if (parsedData && parsedData.expirationTimestamp > Date.now()) {
         return parsedData.ensName;
       } else {
-        const ensName = await provider.lookupAddress(address);
+        const ensName = await provider.lookupAddress(address).catch((err) => {
+          // ethers throws if the name is broken or resolves to another address
+          if (isCallException(err) && err.data) return null;
+          throw err;
+        });
         const name = ensName;
 
         const data = {

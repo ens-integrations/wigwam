@@ -1,4 +1,5 @@
 import { JsonRpcProvider, TransactionRequest } from "@ethersproject/providers";
+import { isAddress } from "ethers";
 import memoizeOne from "memoize-one";
 import memoize from "mem";
 import { assert } from "lib/system/assert";
@@ -6,6 +7,7 @@ import { assert } from "lib/system/assert";
 import { MessageType, RpcResponse, ActivitySource } from "core/types";
 
 import { porter } from "./base";
+import { getClientProvider } from "./provider";
 
 export const getLiFiProvider = memoize(
   (chainId: number) => new ClientProvider(chainId),
@@ -36,6 +38,17 @@ export class ClientProvider extends JsonRpcProvider {
     assert(res?.type === type);
 
     return getResult(res.response);
+  }
+
+  // ethers v5 can't resolve ENSv2 names, so use the ethers v6 provider instead
+  async resolveName(name: string | Promise<string>) {
+    name = await name;
+
+    if (this.chainId === 1 && name && !isAddress(name)) {
+      return getClientProvider(this.chainId).resolveName(name);
+    }
+
+    return super.resolveName(name);
   }
 
   async populateTransaction(transaction: Partial<TransactionRequest>) {
