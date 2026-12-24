@@ -33,9 +33,18 @@ export class ClientProvider extends ethers.JsonRpcApiProvider {
   };
 
   async send(method: string, params: Array<any>): Promise<any> {
-    const res = await this.sendRpc(method, params);
+    const { response } = await this.sendRpc(method, params);
 
-    return getResult(res.response);
+    // ethers only follows CCIP-Read (offchain ENS names)
+    // when a reverted call is thrown as its own error type
+    if (method === "eth_call" && "error" in response) {
+      throw this.getRpcError(
+        { jsonrpc: "2.0", id: 1, method, params },
+        { id: 1, error: response.error as any },
+      );
+    }
+
+    return getResult(response);
   }
 
   async _send(
